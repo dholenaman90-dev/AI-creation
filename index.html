@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CONTRADICTION : 3AM — AI Detective Interrogation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Libre+Baskerville:wght@700&family=Share+Tech+Mono&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Subtle CRT Scanlines & Upside-Down Ember Vignette -->
+  <div class="crt-scanlines" aria-hidden="true"></div>
+  <div class="noir-vignette" aria-hidden="true"></div>
+
+  <!-- ========================================================================
+       PRE-INTERROGATION BRIEFING SCREEN (WHAT HAPPENED & HOW TO PLAY)
+       ======================================================================== -->
+  <div class="briefing-overlay" id="briefingOverlay" role="dialog" aria-modal="true" aria-labelledby="briefingTitle">
+    <div class="briefing-card">
+      <div class="st-title-lockup">
+        <div class="st-rule st-rule-top"></div>
+        <div class="st-kicker">HAWKINS SECTOR // CASE #0419-CHIMERA // 03:00 AM</div>
+        <h1 class="st-logo" id="briefingTitle">
+          <span class="st-logo-main">CONTRADICTION</span>
+          <span class="st-logo-sub">: 3AM</span>
+        </h1>
+        <div class="st-rule st-rule-bottom"></div>
+      </div>
+
+      <div class="briefing-grid">
+        <section class="briefing-block">
+          <h2>01 // WHAT HAPPENED AT 02:15 AM</h2>
+          <p>
+            Forty-five minutes ago, the classified <strong>Project Chimera</strong> prototype microchip vanished from the biometric R&amp;D Vault inside Wing B.
+          </p>
+          <ul class="briefing-list">
+            <li><strong>No Forced Entry:</strong> The vault unlocked cleanly at <code>02:15 AM</code> using an authorized keycard.</li>
+            <li><strong>Blinded Corridor:</strong> Hallway Camera 4 repeated a <strong>4-minute video loop</strong> (<code>02:12–02:16 AM</code>).</li>
+            <li><strong>3 Suspects Inside:</strong> Only one person is the thief. The other two are lying to cover up smaller, unrelated secrets.</li>
+          </ul>
+        </section>
+
+        <section class="briefing-block">
+          <h2>02 // WHAT THIS INTERROGATION IS ABOUT</h2>
+          <p>
+            You are the lead night-shift detective. Break their alibis before dawn using logic and hard proof:
+          </p>
+          <ul class="briefing-list">
+            <li><strong>15 Questions Total:</strong> Your <code>15</code> questions are shared across all 3 suspects—interrogate strategically.</li>
+            <li><strong>Read Stress &amp; Cues:</strong> Watch each suspect's <strong>Stress Meter (0–100%)</strong> and facial reactions shift under pressure.</li>
+            <li><strong>Attach Evidence:</strong> Tap any clue in your <strong>Evidence Locker</strong> to confront suspects and unlock hidden leads.</li>
+            <li><strong>Make Final Accusation:</strong> Name the culprit and submit the decisive disproving exhibit to close the case.</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="briefing-suspects-strip" aria-label="Suspects in Custody">
+        <div class="briefing-strip-label">03 // SUSPECTS IN CUSTODY</div>
+        <div class="briefing-suspects-row" id="briefingSuspectsRow">
+          <!-- Populated dynamically with real portraits by app.js -->
+        </div>
+      </section>
+
+      <div class="briefing-actions">
+        <button type="button" class="btn btn-st-crimson briefing-start-btn" id="btnStartInterrogation">
+          ENTER INTERROGATION ROOM
+        </button>
+        <button type="button" class="btn btn-ghost briefing-api-btn" id="btnBriefingApi">
+          CONNECT GEMINI API KEY (OPTIONAL)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MAIN APPLICATION SHELL
+       ======================================================================== -->
+  <div class="app-shell" id="appShell" data-mobile-tab="chat">
+    <!-- Top Tactical Command Bar -->
+    <header class="topbar">
+      <div class="topbar-row-primary">
+        <div class="topbar-brand">
+          <div class="rec-indicator" title="Interrogation Tape Rolling">
+            <span class="rec-dot"></span>
+            <span>REC</span>
+          </div>
+          <div class="title-block">
+            <h1 class="st-topbar-title">CONTRADICTION <span class="st-topbar-sub">: 3AM</span></h1>
+            <p class="case-subtitle">CASE #0419-CHIMERA // 02:15 AM VAULT BREACH</p>
+          </div>
+        </div>
+
+        <!-- Questions Remaining Counter -->
+        <div class="questions-meter" id="questionsMeter" aria-live="polite">
+          <span class="meter-label">QUESTIONS</span>
+          <span class="meter-value" id="questionsRemaining">15</span>
+          <span class="meter-total">/15</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          id="btnOpenBriefing"
+          title="Read Incident Briefing & Rules"
+        >
+          BRIEFING
+        </button>
+
+        <!-- Audio Synth Controls -->
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm audio-toggle"
+          id="btnHumToggle"
+          aria-pressed="false"
+          title="Toggle ambient low interrogation room hum"
+        >
+          <span class="audio-dot" id="humDot"></span>
+          <span id="humLabel">HUM: OFF</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          id="btnSfxToggle"
+          aria-pressed="false"
+          title="Mute or unmute key clicks and tension stings"
+        >
+          SFX: ON
+        </button>
+
+        <!-- Mode & API Key Status -->
+        <button
+          type="button"
+          class="mode-toggle-btn"
+          id="btnModeToggle"
+          title="Toggle between Demo Fallback Mode and Live Gemini 2.5 Flash"
+        >
+          <span class="status-dot" id="modeStatusDot"></span>
+          <span id="modeStatusText">DEMO</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          id="btnOpenApiModal"
+          title="Configure Gemini API Key"
+        >
+          API KEY
+        </button>
+
+        <button type="button" class="btn btn-ghost btn-sm" id="btnResetCase" title="Restart Case">
+          RESET
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Interrogation Grid (Desktop) / Tabbed Stage (Mobile) -->
+    <main class="workspace-grid">
+      <!-- LEFT PANEL: Suspect Selector Tabs, Stress Meter Bar, & Suspect Bio/Alibi Card -->
+      <aside class="panel suspect-sidebar" data-panel="suspects" aria-label="Suspects and Bio Dossier">
+        <section class="roster-section">
+          <div class="panel-header">
+            <span class="panel-kicker">SUSPECT SELECTOR</span>
+            <span class="panel-meta">3 IN CUSTODY</span>
+          </div>
+          <div class="suspect-list" id="suspectList" role="tablist" aria-label="Suspect Selector Tabs">
+            <!-- Populated dynamically by app.js -->
+          </div>
+        </section>
+
+        <!-- Active Suspect Stress Meter Bar -->
+        <section class="left-stress-section" aria-label="Active Suspect Stress Meter">
+          <div class="panel-header">
+            <span class="panel-kicker">STRESS METER</span>
+            <span class="facial-cue-pill" id="leftFacialCue">CALM</span>
+          </div>
+          <div class="left-stress-body">
+            <div class="stress-header">
+              <span id="leftStressLabel">SUSPICION / CORTISOL</span>
+              <span class="stress-pct" id="leftStressValue">18%</span>
+            </div>
+            <div class="stress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="leftStressTrack">
+              <div class="stress-fill" id="leftStressFill"></div>
+            </div>
+            <p class="cue-description" id="leftCueDesc"></p>
+          </div>
+        </section>
+
+        <!-- Suspect Bio / Alibi Card -->
+        <section class="suspect-bio-card" aria-label="Suspect Bio and Alibi">
+          <div class="panel-header">
+            <span class="panel-kicker">SUSPECT BIO // ALIBI</span>
+            <span class="badge-chip" id="bioBadgeId">EMP-104</span>
+          </div>
+          <div class="bio-body">
+            <div class="bio-identity">
+              <strong id="bioSuspectName">Dr. Aris Thorne</strong>
+              <span id="bioSuspectMeta">Lead Systems Architect • Age 44</span>
+            </div>
+            <div class="alibi-strip">
+              <span class="alibi-label">CLAIMED ALIBI:</span>
+              <span class="alibi-value" id="bioSuspectAlibi"></span>
+            </div>
+            <p class="dossier-text" id="caseSummaryText"></p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER PANEL: Terminal-Style Interrogation Transcript, Attached Evidence Pill, & Input Bar -->
+      <section class="panel interrogation-stage active-mobile-panel" data-panel="chat" aria-label="Interrogation Terminal">
+        <!-- Mobile-Only Quick Suspect Switcher Strip -->
+        <div class="mobile-suspect-strip" id="mobileSuspectStrip" aria-label="Quick Switch Suspect">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <!-- Terminal Observation Header -->
+        <div class="suspect-observation" id="suspectObservation">
+          <div class="lamp-cone" aria-hidden="true"></div>
+          <div class="portrait-frame" id="suspectPortrait">
+            <!-- Real portrait image + reactive overlay injected by app.js -->
+          </div>
+
+          <div class="suspect-telemetry">
+            <div class="telemetry-top">
+              <div class="telemetry-identity">
+                <div class="suspect-id-row">
+                  <span class="badge-chip" id="activeBadgeId">EMP-104</span>
+                  <span class="facial-cue-pill" id="activeFacialCue">CALM</span>
+                  <span class="terminal-channel" id="activeChannelTag">CH-01</span>
+                </div>
+                <h2 class="active-suspect-name" id="activeSuspectName">Dr. Aris Thorne</h2>
+                <p class="active-suspect-role" id="activeSuspectRole">Lead Systems Architect</p>
+              </div>
+              <div class="terminal-status-badge" id="terminalSyncState">
+                <span class="sync-dot"></span>
+                <span>READY</span>
+              </div>
+            </div>
+
+            <!-- Compact inline stress bar visible inside observation header for mobile convenience -->
+            <div class="inline-stage-stress">
+              <div class="stress-track inline-track">
+                <div class="stress-fill" id="stageStressFill"></div>
+              </div>
+              <span class="inline-stress-pct" id="stageStressValue">18%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Terminal-Style Transcript Feed -->
+        <div class="transcript-container" id="transcriptFeed" aria-live="polite">
+          <!-- Chat entries injected by app.js -->
+        </div>
+
+        <!-- Input & Attached Evidence Pill Deck -->
+        <div class="input-deck">
+          <!-- Active Attached Evidence Pill Indicator -->
+          <div class="attached-pill-row hidden" id="armedEvidenceBar">
+            <span class="attached-evidence-pill">
+              <span class="pill-dot"></span>
+              <span class="pill-prefix">ATTACHED:</span>
+              <span class="pill-name" id="armedEvidenceTitle"></span>
+              <button type="button" class="pill-clear" id="btnClearEvidence" title="Detach Evidence">
+                &times;
+              </button>
+            </span>
+          </div>
+
+          <!-- Quick Evidence Picker Popover -->
+          <div class="evidence-popover hidden" id="evidencePopover" role="dialog" aria-label="Select Evidence to Attach">
+            <div class="popover-header">
+              <span>TAP AN EXHIBIT TO ATTACH TO NEXT QUESTION</span>
+              <button type="button" class="popover-close" id="btnClosePopover">&times;</button>
+            </div>
+            <div class="popover-list" id="popoverEvidenceList"></div>
+          </div>
+
+          <!-- Quick Prompts (horizontally scrollable on phone) -->
+          <div class="quick-prompts" id="quickPrompts"></div>
+
+          <!-- Terminal Message Input Bar -->
+          <form class="question-form" id="questionForm">
+            <button
+              type="button"
+              class="btn btn-amber-outline present-btn"
+              id="btnPresentEvidence"
+              title="Attach evidence from the locker to confront the suspect"
+            >
+              <span class="btn-label-desktop">PRESENT EVIDENCE</span>
+              <span class="btn-label-mobile">PROOF</span>
+            </button>
+            <div class="terminal-input-wrap">
+              <span class="terminal-prompt" aria-hidden="true">&gt;_</span>
+              <input
+                type="text"
+                id="questionInput"
+                class="question-input"
+                placeholder="Ask suspect..."
+                autocomplete="off"
+                maxlength="340"
+              />
+            </div>
+            <button type="submit" class="btn btn-amber send-btn" id="btnSendQuestion">
+              ASK
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Clickable Evidence Locker Cards, Case Notes Scratchpad, & Final Accusation CTA -->
+      <aside class="panel evidence-panel" data-panel="evidence" aria-label="Evidence Locker and Case Notes">
+        <div class="panel-header evidence-header">
+          <span class="panel-kicker">EVIDENCE LOCKER</span>
+          <span class="evidence-count" id="evidenceCount">3 / 5 UNLOCKED</span>
+        </div>
+        <p class="evidence-subnote">
+          Tap any unlocked exhibit card to attach it to your next question.
+        </p>
+
+        <div class="evidence-list" id="evidenceList">
+          <!-- Evidence cards rendered dynamically -->
+        </div>
+
+        <!-- Case Notes Scratchpad -->
+        <section class="case-notes-section" aria-label="Case Notes Scratchpad">
+          <div class="panel-header notes-header">
+            <span class="panel-kicker">CASE NOTES // SCRATCHPAD</span>
+            <button type="button" class="notes-clear-btn" id="btnClearNotes" title="Clear Case Notes">
+              CLEAR
+            </button>
+          </div>
+          <textarea
+            id="caseNotesInput"
+            class="case-notes-textarea"
+            placeholder="Log contradictions, timestamps, alibi gaps..."
+            rows="3"
+          ></textarea>
+        </section>
+
+        <!-- Make Final Accusation Button -->
+        <div class="right-panel-cta">
+          <button type="button" class="btn btn-st-crimson accusation-cta" id="btnOpenAccusation">
+            MAKE FINAL ACCUSATION
+          </button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Mobile-Only Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <button type="button" class="mobile-nav-btn active" data-tab-target="chat">
+        <span class="nav-icon">&#9993;</span>
+        <span class="nav-label">INTERROGATE</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-tab-target="suspects">
+        <span class="nav-icon">&#9873;</span>
+        <span class="nav-label">SUSPECTS</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-tab-target="evidence">
+        <span class="nav-icon">&#9782;</span>
+        <span class="nav-label">EVIDENCE <span class="nav-badge" id="mobileEvidenceBadge">3/5</span></span>
+      </button>
+      <button type="button" class="mobile-nav-btn nav-accuse" id="btnMobileAccuse">
+        <span class="nav-icon">&#9888;</span>
+        <span class="nav-label">ACCUSE</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: Gemini API Key & Demo Mode Settings -->
+  <div class="modal-backdrop hidden" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">INTERROGATION AI ENGINE</span>
+          <h2 id="apiModalTitle">GEMINI 2.5 FLASH CONFIG</h2>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="apiModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-desc">
+          Connect your Google Gemini API key (<code>gemini-2.5-flash</code>) for unscripted AI interrogations, or use <strong>Demo Mode</strong> to play immediately without a key.
+        </p>
+
+        <label class="field-label" for="apiKeyInput">GEMINI API KEY (SESSIONSTORAGE ONLY)</label>
+        <div class="key-input-row">
+          <input
+            type="password"
+            id="apiKeyInput"
+            class="text-input"
+            placeholder="AIzaSy..."
+            autocomplete="off"
+          />
+          <button type="button" class="btn btn-ghost btn-sm" id="btnToggleKeyVis">SHOW</button>
+        </div>
+
+        <div class="demo-toggle-card">
+          <div>
+            <strong>Demo / Offline Fallback Mode</strong>
+            <p class="muted-small">Works without an API key using keyword-reactive responses.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="chkDemoMode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <p class="api-feedback hidden" id="apiFeedback"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnClearApiKey">CLEAR KEY</button>
+        <button type="button" class="btn btn-amber" id="btnSaveApiConfig">SAVE &amp; APPLY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Make Final Accusation -->
+  <div class="modal-backdrop hidden" id="accusationModal" role="dialog" aria-modal="true" aria-labelledby="accusationModalTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker accent-crimson">DISTRICT ATTORNEY WARRANT DESK</span>
+          <h2 id="accusationModalTitle">MAKE FINAL ACCUSATION</h2>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="accusationModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-desc">
+          Select the thief who stole <strong>Project Chimera</strong> and attach the decisive piece of evidence that breaks their alibi.
+        </p>
+
+        <div class="accusation-section">
+          <span class="field-label">1. IDENTIFY THE CULPRIT</span>
+          <div class="accusation-suspects" id="accusationSuspectGrid"></div>
+        </div>
+
+        <div class="accusation-section">
+          <span class="field-label">2. SELECT KEY DISPROVING EVIDENCE</span>
+          <div class="accusation-evidence" id="accusationEvidenceList"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="accusationModal">CANCEL</button>
+        <button type="button" class="btn btn-st-crimson" id="btnConfirmAccusation" disabled>
+          ISSUE ARREST WARRANT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Win / Loss Verdict Screen -->
+  <div class="modal-backdrop hidden" id="verdictModal" role="dialog" aria-modal="true" aria-labelledby="verdictTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header verdict-header" id="verdictHeader">
+        <div>
+          <span class="modal-kicker" id="verdictKicker">VERDICT DELIVERED</span>
+          <h2 id="verdictTitle">CASE CLOSED</h2>
+        </div>
+        <div class="rank-stamp" id="verdictRankStamp">S</div>
+      </div>
+
+      <div class="modal-body">
+        <div class="verdict-summary-box" id="verdictSummaryBox">
+          <p class="verdict-explanation" id="verdictExplanation"></p>
+          <div class="verdict-meta-grid" id="verdictMetaGrid"></div>
+        </div>
+
+        <div class="truth-dossier">
+          <h3>THE FULL TRUTH — 02:15 AM</h3>
+          <div id="truthNarrativeList" class="truth-narrative"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="verdictModal">REVIEW TRANSCRIPTS</button>
+        <button type="button" class="btn btn-amber" id="btnPlayAgain">INTERROGATE AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Banner -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
